@@ -1,11 +1,13 @@
 import { FolderPlus, UsersRound } from 'lucide-react'
 
-import { ChoiceTiles, ComboBox, Field, PlaceSelects, SelectInput, TextInput, WizardActions } from '@/components/shared'
+import { ChoiceList, ComboBox, Field, PlaceSelects, SelectInput, TextInput, WizardActions } from '@/components/shared'
 import { COUNTRIES } from '@/lib/geo/places'
 import { levelLabel } from '@/modules/groups'
 import { useCategories } from '../../shared/hooks/use-lookups'
 import type { NewImportFlow } from '../hooks/use-new-import'
+import type { GroupPick } from '../services/imports.service'
 import type { GroupLevel, ImportMode } from '../types'
+import { plural } from '../utils/labels'
 
 const LEVELS: GroupLevel[] = ['national', 'state', 'lga', 'ward', 'abroad']
 
@@ -17,11 +19,20 @@ export function WhereStep({ flow }: { flow: NewImportFlow }) {
       <h1 className="h1">Import a support group</h1>
       <p className="muted mt-1">Bring in a whole member list from a CSV file. People without an account join on their own when they sign up with that phone number.</p>
       <div className="mt-5">
-        <ChoiceTiles<ImportMode>
+        <p className="label mb-2" id="import-mode-label">What should this file do?</p>
+        <ChoiceList<ImportMode>
           name="import-mode" label="What should this file do?" value={mode ?? undefined} onChange={flow.chooseMode}
           options={[
-            { value: 'new_group', label: 'Create a new group', icon: FolderPlus },
-            { value: 'existing_group', label: 'Add to an existing group', icon: UsersRound },
+            {
+              value: 'existing_group',
+              title: <span className="row gap-2"><UsersRound className="i shrink-0" aria-hidden />Add to an existing group</span>,
+              description: 'The people in the file join a verified group you pick.',
+            },
+            {
+              value: 'new_group',
+              title: <span className="row gap-2"><FolderPlus className="i shrink-0" aria-hidden />Create a new group</span>,
+              description: 'The file becomes a new verified group, led by someone in it.',
+            },
           ]}
         />
         {errors.mode && <p className="error-text anim-shake" role="alert">{errors.mode}</p>}
@@ -34,14 +45,9 @@ export function WhereStep({ flow }: { flow: NewImportFlow }) {
 }
 
 function ExistingGroupFields({ flow }: { flow: NewImportFlow }) {
-  const options = flow.groupOptions.map((group) => ({
-    id: group.id,
-    label: group.name,
-    detail: [group.state, `${group.member_count.toLocaleString()} members`].filter(Boolean).join(' · '),
-  }))
-  const selected = flow.group
-    ? { id: flow.group.id, label: flow.group.name, detail: flow.group.state ?? undefined }
-    : null
+  const detail = (group: GroupPick) => [group.state ?? 'National', plural(Number(group.member_count) || 0, 'member')].join(' · ')
+  const options = flow.groupOptions.map((group) => ({ id: group.id, label: group.name, detail: detail(group) }))
+  const selected = flow.group ? { id: flow.group.id, label: flow.group.name, detail: detail(flow.group) } : null
   return (
     <div className="mt-5">
       <Field label="Which group?" htmlFor="import-group" error={flow.whereErrors.group} hint="Only verified groups can take members.">
@@ -74,7 +80,7 @@ function NewGroupFields({ flow }: { flow: NewImportFlow }) {
           onChange={(event) => updateForm({ categoryId: event.target.value })} />
       </Field>
       <Field label="Where does it work?" htmlFor="new-group-level" error={errors.level}>
-        <SelectInput id="new-group-level" placeholder="Choose" value={form.level}
+        <SelectInput id="new-group-level" placeholder="Choose where it works" value={form.level}
           aria-invalid={Boolean(errors.level)}
           options={LEVELS.map((level) => ({ value: level, label: levelLabel(level) }))}
           onChange={(event) => updateForm({ level: event.target.value as GroupLevel, state: '', lga: '', ward: '' })} />
@@ -98,8 +104,8 @@ function NewGroupFields({ flow }: { flow: NewImportFlow }) {
           </Field>
         </>
       )}
-      <Field label="Leader's title" htmlFor="new-group-title" optional hint="For example Chairman or Coordinator. You pick the leader from the file next.">
-        <TextInput id="new-group-title" value={form.leaderTitle} maxLength={60} placeholder="Chairman"
+      <Field label="Leader's title" htmlFor="new-group-title" optional hint="You pick the leader from the file in step 3.">
+        <TextInput id="new-group-title" value={form.leaderTitle} maxLength={60} placeholder="For example, Chairman"
           onChange={(event) => updateForm({ leaderTitle: event.target.value })} />
       </Field>
     </div>

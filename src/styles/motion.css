@@ -149,6 +149,9 @@ a.list-item:hover::before { animation: marker-in-y var(--dur-fast) var(--ease-ou
 .pill:active { transform: scale(.95); transition-duration: var(--dur-press); }
 .photo .x::after { content: ""; position: absolute; inset: -8px; } /* tap area beyond the small badge */
 .dropzone, .photo-add { transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+/* A file held over the area: it lifts slightly, so dropping is clearly the next step. */
+.dropzone.is-over { border-color: var(--green); border-style: solid; background: var(--green-soft); transform: scale(1.01); transition-property: border-color, background-color, transform; transition-duration: var(--dur-fast); }
+.dropzone:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Small mono labels: a touch bigger so they can be read without squinting */
 .eyebrow, .mono-label, .stat-label, .step-count, .chip, .tag, .table th { font-size: .75rem; }
