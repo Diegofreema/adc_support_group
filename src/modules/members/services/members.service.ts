@@ -10,7 +10,11 @@ import { ALL_POWERS } from '../utils/powers'
 
 /** One row of get_support_group_roster (scoped by the backend to what the viewer may see). */
 interface RosterRow {
-  profile_id: string
+  /** Null for someone imported who hasn't signed up yet (then `entry_id` is set). */
+  profile_id: string | null
+  entry_id?: string
+  joined?: boolean
+  polling_unit_name?: string | null
   full_name: string
   phone: string | null
   email: string | null
@@ -50,7 +54,8 @@ const cleanEmail = (email: string | null): string | undefined => (email && !emai
 
 function toMember(groupId: string, row: RosterRow): MemberRecord {
   return {
-    id: row.profile_id,
+    id: row.profile_id ?? `entry:${row.entry_id}`,
+    joined: row.joined !== false,
     groupId,
     fullName: row.full_name,
     phone: row.phone ? normalisePhone(row.phone) : '',
@@ -75,7 +80,7 @@ function toMember(groupId: string, row: RosterRow): MemberRecord {
 /** The leader has no membership row; the roster names them separately. They hold every power. */
 function toLeader(groupId: string, leader: LeaderJson): MemberRecord {
   return {
-    id: leader.profile_id, groupId, fullName: leader.full_name,
+    id: leader.profile_id, joined: true, groupId, fullName: leader.full_name,
     phone: leader.phone ? normalisePhone(leader.phone) : '', email: cleanEmail(leader.email),
     role: 'leader', title: leader.title ?? 'Leader', joinedVia: 'manual', joinedAt: '', activityCount: 0,
     powers: [...ALL_POWERS], titlePowers: [...ALL_POWERS], activeMember: false,

@@ -1,3 +1,7 @@
+import { Link } from '@tanstack/react-router'
+import { FileUp } from 'lucide-react'
+
+import { Button } from '@/components/shared'
 import type { ReviewGroup } from '../types'
 import { DecidedCard } from './DecidedCard'
 import { DecisionCard } from './DecisionCard'
@@ -10,6 +14,11 @@ export function GroupSideActions({ group }: { group: ReviewGroup }) {
   return (
     <>
       <DecidedCard group={group} action={group.status === 'suspended' ? <RestoreButton groupId={group.id} block /> : undefined} />
+      {group.status === 'verified' && (
+        <Button asChild block icon={FileUp} className="mt-4">
+          <Link to="/admin/imports/new" search={{ groupId: group.id }}>Import members from CSV</Link>
+        </Button>
+      )}
       {group.status === 'verified' && <SuspendSection groupId={group.id} />}
     </>
   )

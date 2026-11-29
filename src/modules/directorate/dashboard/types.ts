@@ -2,6 +2,8 @@ export interface DashboardTotals {
   verifiedGroups: number
   waitingGroups: number
   supporters: number
+  /** Imported from a CSV, not signed up yet (counted in groups, shown apart). */
+  importedWaiting: number
   activities: number
   activitiesThisWeek: number
   raised: number
