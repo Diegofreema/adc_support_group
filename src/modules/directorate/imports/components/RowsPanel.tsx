@@ -1,7 +1,7 @@
 import { ArrowRightLeft, Download, Inbox } from 'lucide-react'
 import { useState } from 'react'
 
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, SkeletonRegion, SkeletonTable } from '@/components/shared'
+import { Button, ConfirmDialog, DataTable, EmptyState, ErrorState, SkeletonRegion, SkeletonTable, type Column } from '@/components/shared'
 import { friendlyError } from '@/lib/errors'
 import { joinLink } from '@/lib/share'
 import { notify } from '@/lib/toast'
@@ -9,7 +9,7 @@ import { useImportRows, useMoveRows } from '../hooks/use-imports'
 import { listRows } from '../services/imports.service'
 import type { ImportListedRow, ImportState, RowListKind } from '../types'
 import { downloadCsv } from '../utils/csv-export'
-import { placeLine, plural } from '../utils/labels'
+import { displayName, placeLine, plural } from '../utils/labels'
 
 const INTRO: Record<RowListKind, string> = {
   problems: 'These rows weren\'t imported. Download them, fix them in Excel, and upload them into the same group.',
@@ -75,7 +75,8 @@ export function RowsPanel({ imp, kind }: { imp: ImportState; kind: RowListKind }
   return (
     <section>
       <p className="small muted">{INTRO[kind]}</p>
-      <div className="row wrap mt-3">
+      {kind === 'problems' && <ProblemSummary imp={imp} />}
+      <div className="flex flex-col gap-2 mt-3 sm:flex-row sm:flex-wrap">
         <Button icon={Download} loading={downloading} disabled={rows.length === 0} onClick={() => void download()}>
           {kind === 'not_joined' ? 'Download the share list' : 'Download as CSV'}
         </Button>
@@ -86,28 +87,12 @@ export function RowsPanel({ imp, kind }: { imp: ImportState; kind: RowListKind }
       <div className="mt-4">
         {query.isLoading ? <SkeletonRegion label="Loading rows"><SkeletonTable /></SkeletonRegion>
           : query.error ? <ErrorState title="Couldn't load these rows" error={query.error} onRetry={() => void query.refetch()} />
-          : rows.length === 0 ? <EmptyState icon={Inbox} title="Nothing here" />
+          : rows.length === 0 ? <EmptyState icon={Inbox} title={EMPTY[kind]} />
           : (
-            <Card flush>
-              <ul className="list">
-                {rows.map((row) => (
-                  <li key={row.id} className="row-between p-3 min-h-14">
-                    <div className="grow">
-                      <div className="bold">{row.full_name ?? 'No name'} <span className="small faint num">· row {row.row_no}</span></div>
-                      <div className="small muted mono">{row.phone ?? 'No phone'}</div>
-                      <div className="small">
-                        {kind === 'not_joined' ? (row.unit_name ?? 'No polling unit yet')
-                          : row.note ?? row.problem ?? (row.other_group_name ? `In ${row.other_group_name}` : placeLine(row.ward, row.lga, row.state))}
-                      </div>
-                    </div>
-                    {canMove && !row.note && (
-                      <Button size="sm" loading={move.isPending && move.variables?.[0] === row.id} onClick={() => move.mutate([row.id])}>Move</Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {rows.length === 50 && <p className="small faint p-3">Showing the first 50. Download the CSV for all of them.</p>}
-            </Card>
+            <>
+              <DataTable rows={rows} rowKey={(row) => row.id} columns={columnsFor(kind, canMove, move.isPending ? move.variables?.[0] : undefined, (id) => move.mutate([id]))} />
+              {rows.length === 50 && <p className="small faint mt-2">Showing the first 50. Download the CSV to see all {plural(totalFor(imp, kind), 'row')}.</p>}
+            </>
           )}
       </div>
       <ConfirmDialog
@@ -118,4 +103,78 @@ export function RowsPanel({ imp, kind }: { imp: ImportState; kind: RowListKind }
       />
     </section>
   )
+}
+
+const EMPTY: Record<RowListKind, string> = {
+  problems: 'Every row could be imported',
+  other_group: 'Nobody here is in another group',
+  outside_state: 'Every row is in your state',
+  not_joined: 'Everyone has joined',
+}
+
+function totalFor(imp: ImportState, kind: RowListKind): number {
+  switch (kind) {
+    case 'problems': return imp.n_invalid + imp.n_duplicate + imp.n_leader_blocked
+    case 'other_group': return imp.n_other_group
+    case 'outside_state': return imp.n_outside_state
+    default: return imp.n_roster_added
+  }
+}
+
+/** Why rows were left out, counted (Miller: a few groups, not a long list). */
+function ProblemSummary({ imp }: { imp: ImportState }) {
+  const parts = [
+    { n: imp.n_invalid, text: 'missing a name or a valid phone' },
+    { n: imp.n_duplicate, text: 'repeat a phone from an earlier row' },
+    { n: imp.n_leader_blocked, text: 'lead a group or are blocked from this one' },
+  ].filter((part) => part.n > 0)
+  if (!parts.length) return null
+  return (
+    <ul className="flex flex-wrap gap-2 mt-3">
+      {parts.map((part) => (
+        <li key={part.text} className="chip chip-rejected !normal-case !tracking-normal !font-sans !text-[.8125rem] !whitespace-normal">
+          <span className="num">{part.n.toLocaleString()}</span> {part.text}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function reasonOf(row: ImportListedRow): string {
+  return row.note ?? row.problem ?? (row.other_group_name ? `In ${row.other_group_name}` : '')
+}
+
+function columnsFor(kind: RowListKind, canMove: boolean, movingId: string | undefined, onMove: (id: string) => void): Column<ImportListedRow>[] {
+  const person: Column<ImportListedRow> = {
+    key: 'person', header: 'Person', main: true,
+    cell: (row) => (
+      <div className="min-w-0">
+        <div className="bold truncate">{row.full_name ?? 'No name'}</div>
+        <div className="small muted mono">{row.phone || 'No phone'}</div>
+      </div>
+    ),
+  }
+  const rowNo: Column<ImportListedRow> = { key: 'row', header: 'Row', numeric: true, cell: (row) => <span className="num">{row.row_no.toLocaleString()}</span> }
+  if (kind === 'not_joined') {
+    return [person, { key: 'unit', header: 'Polling unit', cell: (row) => (row.unit_name ? displayName(row.unit_name) : <span className="faint">Not set yet</span>) }, rowNo]
+  }
+  const reason: Column<ImportListedRow> = {
+    key: 'reason', header: kind === 'other_group' ? 'Now in' : 'Problem',
+    cell: (row) => {
+      const text = reasonOf(row) || placeLine(row.ward, row.lga, row.state)
+      return kind === 'problems' || row.note?.startsWith("Can't move")
+        ? <span className="chip chip-rejected !normal-case !tracking-normal !font-sans !text-[.8125rem] !whitespace-normal !flex-initial !inline-block max-w-[16rem] text-left leading-snug">{text}</span>
+        : <span>{text}</span>
+    },
+  }
+  const columns = [person, reason, rowNo]
+  if (canMove) {
+    columns.push({
+      key: 'move', header: 'Action', numeric: true,
+      cell: (row) => (row.note ? <span className="small faint">Can't move</span> : (
+        <Button size="sm" loading={movingId === row.id} onClick={() => onMove(row.id)}>Move here</Button>
+      )),
+    })
+  }
+  return columns
 }

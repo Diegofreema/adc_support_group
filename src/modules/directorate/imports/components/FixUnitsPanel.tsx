@@ -4,22 +4,33 @@ import { useState } from 'react'
 import { Banner, Button, Card, Checkbox, EmptyState, ErrorState, Segmented, SkeletonRegion, SkeletonTable } from '@/components/shared'
 import { useMatchGroups, useResolveUnits } from '../hooks/use-imports'
 import type { ImportState, MatchGroup, UnitSuggestion } from '../types'
-import { placeLine, plural } from '../utils/labels'
+import { displayName, placeLine, plural, samePlace } from '../utils/labels'
 import { UnitSearchModal } from './UnitSearchModal'
 
 type Level = 'suggested' | 'unmatched'
 const PAGE = 50
 
 function typed(group: MatchGroup): string {
-  return group.pu_name_raw ?? (group.pu_code_raw ? `Code ${group.pu_code_raw}` : 'No unit typed')
+  if (group.pu_name_raw) return displayName(group.pu_name_raw)
+  return group.pu_code_raw ? `Code ${group.pu_code_raw}` : 'No unit typed'
 }
 
-function area(group: MatchGroup): string {
+function typedArea(group: MatchGroup): string {
   return placeLine(group.ward_raw, group.lga_raw, group.state_raw) || 'No area typed'
 }
 
-function suggestionLabel(s: UnitSuggestion): string {
-  return `${s.name} · ${s.ward}, ${s.lga}`
+/** The area we matched, only when it differs from what was typed. */
+function matchedArea(group: MatchGroup): string | null {
+  if (!group.resolved_ward && !group.resolved_lga) return null
+  const matched = placeLine(group.resolved_ward, group.resolved_lga, group.resolved_state)
+  return samePlace(matched, typedArea(group)) ? null : matched
+}
+
+/** "10", or "4 of 10" when some already have a unit. */
+function rowsLeft(group: MatchGroup): string {
+  return group.open_count === group.row_count
+    ? group.row_count.toLocaleString()
+    : `${group.open_count.toLocaleString()} of ${group.row_count.toLocaleString()}`
 }
 
 /**
@@ -50,19 +61,21 @@ export function FixUnitsPanel({ imp }: { imp: ImportState }) {
 
   return (
     <section>
-      <div className="row-between wrap">
-        <Segmented<Level>
-          label="Which rows" value={level} onChange={changeLevel}
-          options={[
-            { value: 'suggested', label: `Check these (${imp.n_suggested.toLocaleString()})` },
-            { value: 'unmatched', label: `Needs a unit (${imp.n_unmatched.toLocaleString()})` },
-          ]}
-        />
-        <Checkbox checked={remember} onChange={(event) => setRemember(event.target.checked)}>Remember this spelling</Checkbox>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full sm:w-[22rem] [&_button]:whitespace-nowrap">
+          <Segmented<Level>
+            label="Which rows" value={level} onChange={changeLevel}
+            options={[
+              { value: 'suggested', label: `Check these · ${imp.n_suggested.toLocaleString()}` },
+              { value: 'unmatched', label: `Needs a unit · ${imp.n_unmatched.toLocaleString()}` },
+            ]}
+          />
+        </div>
+        <Checkbox checked={remember} onChange={(event) => setRemember(event.target.checked)}>Remember for future imports</Checkbox>
       </div>
-      <p className="small muted mt-2">
+      <p className="small muted mt-3">
         {level === 'suggested'
-          ? 'We found close matches. Pick the right one; it applies to every row with that spelling.'
+          ? 'We found close matches. Pick the right unit; it applies to every row with that spelling.'
           : 'Nothing on the INEC list was close. Search for the unit; it applies to every row with that spelling.'}
       </p>
 
@@ -73,11 +86,11 @@ export function FixUnitsPanel({ imp }: { imp: ImportState }) {
           : (
             <>
               <div className="hidden md:block"><GroupTable rows={rows} busy={resolve.isPending} onPick={pick} onSearch={setSearching} /></div>
-              <div className="md:hidden"><GroupCards key={`${level}-${offset}`} rows={rows} busy={resolve.isPending} onPick={pick} onSearch={setSearching} /></div>
+              <div className="md:hidden"><GroupCards key={`${level}-${offset}`} rows={rows} total={total} offset={offset} busy={resolve.isPending} onPick={pick} onSearch={setSearching} /></div>
               {total > PAGE && (
-                <div className="row-between mt-4">
+                <div className="flex items-center justify-between gap-3 mt-4">
                   <Button size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(offset - PAGE, 0))}>Previous</Button>
-                  <span className="small muted num">{offset + 1}–{Math.min(offset + PAGE, total)} of {total.toLocaleString()}</span>
+                  <span className="small muted num text-center">Spellings {offset + 1} to {Math.min(offset + PAGE, total)} of {total.toLocaleString()}</span>
                   <Button size="sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</Button>
                 </div>
               )}
@@ -96,6 +109,22 @@ interface ListProps {
   onSearch: (group: MatchGroup) => void
 }
 
+/** One suggestion as a clear, full width choice: unit name, then where it is. */
+function SuggestionButton({ s, busy, strong, onClick, large }: { s: UnitSuggestion; busy: boolean; strong?: boolean; onClick: () => void; large?: boolean }) {
+  return (
+    <Button
+      block size={large ? 'lg' : 'sm'} variant={strong ? 'primary' : 'secondary'} icon={Check} disabled={busy} onClick={onClick}
+      className="!justify-start !h-auto !py-2 text-left"
+      aria-label={`Use ${displayName(s.name)}, ${displayName(s.ward)}, ${displayName(s.lga)}`}
+    >
+      <span className="min-w-0 grow">
+        <span className="block truncate">{displayName(s.name)}</span>
+        <span className={`block small truncate font-normal ${strong ? 'opacity-85' : 'muted'}`}>{placeLine(s.ward, s.lga)}</span>
+      </span>
+    </Button>
+  )
+}
+
 function GroupTable({ rows, busy, onPick, onSearch }: ListProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const strong = rows.filter((row) => row.strong)
@@ -106,59 +135,74 @@ function GroupTable({ rows, busy, onPick, onSearch }: ListProps) {
     return next
   })
   const selectedRows = strong.filter((row) => selected.has(row.id))
+  const selectedCount = selectedRows.reduce((sum, row) => sum + row.open_count, 0)
   return (
     <Card flush>
       {strong.length > 0 && (
-        <div className="row-between wrap p-3 border-b border-[var(--line)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[var(--line)] bg-[var(--surface-3)]">
           <Checkbox
             checked={selectedRows.length === strong.length}
             onChange={(event) => setSelected(event.target.checked ? new Set(strong.map((row) => row.id)) : new Set())}
           >
-            Select all strong matches ({strong.length})
+            Select the {plural(strong.length, 'strong match', 'strong matches')} on this page
           </Checkbox>
           <Button variant="primary" size="sm" icon={CheckCheck} disabled={selectedRows.length === 0} loading={busy}
             onClick={() => { void onPick(selectedRows.map((row) => row.id), null).then(() => setSelected(new Set())) }}>
-            Confirm top match for {plural(selectedRows.reduce((sum, row) => sum + row.row_count, 0), 'row')}
+            {selectedRows.length ? `Use the top match for ${plural(selectedCount, 'row')}` : 'Use the top match'}
           </Button>
         </div>
       )}
       <div className="table-scroll">
-        <table className="table">
+        <table className="table table-fixed [&_td]:align-top">
+          <colgroup>
+            <col className="w-12" />
+            <col className="w-[34%]" />
+            <col className="w-20" />
+            <col />
+            <col className="w-28" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col"><span className="sr-only">Select</span></th>
               <th scope="col">In the file</th>
-              <th scope="col" className="num">Rows</th>
+              <th scope="col" className="t-right">Rows</th>
               <th scope="col">Pick the unit</th>
+              <th scope="col"><span className="sr-only">Other unit</span></th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>
-                  {row.strong && (
-                    <input type="checkbox" className="size-5" aria-label={`Select ${typed(row)}`}
-                      checked={selected.has(row.id)} onChange={() => toggle(row.id)} />
-                  )}
-                </td>
-                <td>
-                  <div className="bold">{typed(row)}</div>
-                  <div className="small muted">{area(row)}</div>
-                </td>
-                <td className="num">{row.open_count.toLocaleString()}<span className="faint"> / {row.row_count.toLocaleString()}</span></td>
-                <td>
-                  <div className="row wrap gap-2">
-                    {row.suggestions.map((s, index) => (
-                      <Button key={s.code} size="sm" variant={index === 0 && row.strong ? 'secondary' : 'ghost'} disabled={busy}
-                        onClick={() => void onPick([row.id], s.code)}>
-                        {suggestionLabel(s)}
-                      </Button>
-                    ))}
-                    <Button size="sm" variant="ghost" icon={Search} onClick={() => onSearch(row)}>Search</Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {rows.map((row) => {
+              const matched = matchedArea(row)
+              return (
+                <tr key={row.id}>
+                  <td className="!pr-0">
+                    {row.strong && (
+                      <input type="checkbox" className="size-5 mt-0.5 accent-[var(--green)]" aria-label={`Select ${typed(row)}`}
+                        checked={selected.has(row.id)} onChange={() => toggle(row.id)} />
+                    )}
+                  </td>
+                  <td>
+                    <div className="bold truncate" title={row.pu_name_raw ?? undefined}>{typed(row)}</div>
+                    <div className="small muted truncate">{typedArea(row)}</div>
+                    {matched && <div className="small faint truncate">Matched to {matched}</div>}
+                    {row.strong && <span className="chip chip-verified mt-1">Strong match</span>}
+                  </td>
+                  <td className="t-right num">{rowsLeft(row)}</td>
+                  <td>
+                    {row.suggestions.length ? (
+                      <div className="flex flex-col gap-1.5">
+                        {row.suggestions.map((s, index) => (
+                          <SuggestionButton key={s.code} s={s} busy={busy} strong={index === 0 && row.strong} onClick={() => void onPick([row.id], s.code)} />
+                        ))}
+                      </div>
+                    ) : <span className="small muted">No close match</span>}
+                  </td>
+                  <td>
+                    <Button size="sm" variant="ghost" icon={Search} className="w-full" onClick={() => onSearch(row)}>Search</Button>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -166,31 +210,36 @@ function GroupTable({ rows, busy, onPick, onSearch }: ListProps) {
   )
 }
 
-/** Phone: one spelling at a time, big tap targets, Next at the bottom (Fitts). */
-function GroupCards({ rows, busy, onPick, onSearch }: ListProps) {
+/** Phone: one spelling at a time, big tap targets, Skip at the bottom (Fitts). */
+function GroupCards({ rows, total, offset, busy, onPick, onSearch }: ListProps & { total: number; offset: number }) {
   const [index, setIndex] = useState(0)
   const row = rows[Math.min(index, rows.length - 1)]
   if (!row) return null
+  const matched = matchedArea(row)
   const next = () => setIndex((current) => Math.min(current + 1, rows.length - 1))
   return (
     <Card className="anim-rise" key={row.id}>
-      <div className="small faint num">Spelling {index + 1} of {rows.length}</div>
-      <div className="h3 mt-1">{typed(row)}</div>
-      <div className="small muted flex items-center gap-1"><MapPin className="i i-sm shrink-0" aria-hidden /><span>{area(row)}</span></div>
-      <div className="small mt-1">{plural(row.open_count, 'row')} to fix</div>
-      {row.resolved_ward && <p className="small faint mt-1">Matched area: {placeLine(row.resolved_ward, row.resolved_lga, row.resolved_state)}</p>}
-      <div className="stack mt-4">
-        {row.suggestions.map((s) => (
-          <Button key={s.code} block size="lg" icon={Check} disabled={busy} onClick={() => void onPick([row.id], s.code)}>
-            <span className="text-left grow">{s.name}<span className="block small muted">{s.ward}, {s.lga}</span></span>
-          </Button>
+      <div className="flex items-center justify-between gap-3">
+        <span className="small faint num">Spelling {offset + index + 1} of {total.toLocaleString()}</span>
+        <span className="small bold num">{rowsLeft(row)} {row.open_count === 1 ? 'row' : 'rows'}</span>
+      </div>
+      <h3 className="h3 mt-2 break-words">{typed(row)}</h3>
+      <p className="small muted flex items-start gap-1.5 mt-0.5">
+        <MapPin className="i i-sm shrink-0 mt-0.5" aria-hidden /><span>{typedArea(row)}</span>
+      </p>
+      {matched && <p className="small faint mt-1">Matched to {matched}</p>}
+      <div className="flex flex-col gap-2 mt-4">
+        {row.suggestions.map((s, i) => (
+          <SuggestionButton key={s.code} s={s} busy={busy} strong={i === 0 && row.strong} large onClick={() => void onPick([row.id], s.code)} />
         ))}
-        <Button block size="lg" variant="ghost" icon={Search} onClick={() => onSearch(row)}>Search another unit</Button>
+        {row.suggestions.length === 0 && <Banner tone="info">No close matches. Search for the unit.</Banner>}
+        <Button block size="lg" variant="ghost" icon={Search} onClick={() => onSearch(row)}>Search for another unit</Button>
       </div>
       {index < rows.length - 1 && (
-        <Button className="mt-4" block variant="ghost" iconEnd={ArrowRight} onClick={next}>Skip for now</Button>
+        <div className="mt-3 pt-3 border-t border-[var(--line)]">
+          <Button block variant="ghost" iconEnd={ArrowRight} onClick={next}>Skip this one</Button>
+        </div>
       )}
-      {row.suggestions.length === 0 && <Banner tone="info" className="mt-4">No close matches. Search for the unit.</Banner>}
     </Card>
   )
 }

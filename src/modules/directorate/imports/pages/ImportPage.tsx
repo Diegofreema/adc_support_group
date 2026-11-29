@@ -2,14 +2,15 @@ import { getRouteApi, Link } from '@tanstack/react-router'
 import { FileSpreadsheet } from 'lucide-react'
 import { useState } from 'react'
 
-import { EmptyState, ErrorState, PageHeader, PageLoader, StatGrid, StatusChip, Tabs, type TabItem } from '@/components/shared'
+import { EmptyState, ErrorState, PageLoader, StatGrid, StatusChip, Tabs, type TabItem } from '@/components/shared'
+import { formatDay } from '@/lib/format'
 import { FixUnitsPanel } from '../components/FixUnitsPanel'
 import { RowsPanel } from '../components/RowsPanel'
 import { StatusPanel } from '../components/StatusPanel'
 import { UndoSection } from '../components/UndoSection'
 import { useImportStatus } from '../hooks/use-imports'
 import type { ImportState, RowListKind } from '../types'
-import { cantImportCount, STATUS_LABEL, STATUS_TONE } from '../utils/labels'
+import { cantImportCount, plural, STATUS_LABEL, STATUS_TONE } from '../utils/labels'
 
 const route = getRouteApi('/admin/imports/$importId')
 
@@ -29,6 +30,28 @@ export function ImportPage() {
   return <ImportDetails imp={imp} />
 }
 
+/**
+ * Our own header, not PageHeader: on phones the app hides page titles in
+ * favour of the top bar, which here only says "Import", so the group's name
+ * would vanish.
+ */
+function ImportHeader({ imp }: { imp: ImportState }) {
+  return (
+    <header className="mb-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <StatusChip status={STATUS_TONE[imp.status]} label={imp.pause_reason ? 'Paused' : STATUS_LABEL[imp.status]} />
+        <span className="small faint">Started {formatDay(imp.created_at)} by {imp.created_by_name ?? 'staff'}</span>
+      </div>
+      <h1 className="h1 mt-2 leading-tight break-words max-md:!text-[1.5rem]">{imp.group_name ?? 'New group'}</h1>
+      <p className="small muted mt-1 flex items-center gap-1.5 min-w-0">
+        <FileSpreadsheet className="i i-sm shrink-0" aria-hidden />
+        <span className="truncate" title={imp.file_name}>{imp.file_name}</span>
+        <span className="shrink-0 num">· {plural(imp.rows_expected, 'row')}</span>
+      </p>
+    </header>
+  )
+}
+
 function ImportDetails({ imp }: { imp: ImportState }) {
   const checked = CHECKED.includes(imp.status) && imp.rows_checked > 0
   const written = ['importing', 'done', 'undoing', 'undone'].includes(imp.status)
@@ -43,12 +66,8 @@ function ImportDetails({ imp }: { imp: ImportState }) {
 
   return (
     <>
-      <PageHeader
-        title={imp.group_name ?? 'New group'}
-        subtitle={<>{imp.file_name} · {imp.rows_expected.toLocaleString()} rows · started by {imp.created_by_name ?? 'staff'}</>}
-        actions={<StatusChip status={STATUS_TONE[imp.status]} label={STATUS_LABEL[imp.status]} />}
-      />
-      <div className="mt-4"><StatusPanel imp={imp} /></div>
+      <ImportHeader imp={imp} />
+      <StatusPanel imp={imp} />
 
       {checked && (
         <>

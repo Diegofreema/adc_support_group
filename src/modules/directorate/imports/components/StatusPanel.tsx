@@ -19,9 +19,7 @@ const CHECK_PHASE: Record<string, string> = {
 export function StatusPanel({ imp }: { imp: ImportState }) {
   switch (imp.status) {
     case 'uploading': return <UploadingPanel imp={imp} />
-    case 'checking': return <WorkingCard icon={Loader} title={CHECK_PHASE[imp.phase ?? ''] ?? 'Checking the file'}
-      value={imp.phase === 'validate' || imp.phase === 'link' ? imp.cursor_row_no : undefined} max={imp.rows_expected}
-      note="This runs in the background. You can leave this page and come back." spin />
+    case 'checking': return <CheckingPanel imp={imp} />
     case 'review': return <ReviewPanel imp={imp} />
     case 'queued': return <WorkingCard icon={Clock} title={imp.queue_position ? `Waiting, ${plural(imp.queue_position, 'import')} ahead of this one` : 'Starting soon'}
       note="Imports bring members in one at a time so the app stays fast for everyone." />
@@ -40,16 +38,31 @@ function WorkingCard({ icon: Icon, title, note, spin, value, max }: {
 }) {
   return (
     <Card>
-      <div className="row">
-        <Icon className={`i ${spin ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-        <div className="grow">
-          <div className="bold" aria-live="polite">{title}</div>
-          {note && <p className="small muted">{note}</p>}
+      <div className="flex items-start gap-3">
+        <Icon className={`i mt-0.5 shrink-0 ${spin ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
+        <div className="min-w-0 grow">
+          <div className="bold num" aria-live="polite">{title}</div>
+          {note && <p className="small muted mt-0.5">{note}</p>}
         </div>
       </div>
-      {value !== undefined && max !== undefined && <div className="mt-4"><Progress value={value} max={Math.max(max, 1)} label={title} /></div>}
+      {/* An empty bar looks broken: show it once something has moved. */}
+      {value !== undefined && max !== undefined && value > 0 && (
+        <div className="mt-4"><Progress value={value} max={Math.max(max, 1)} label={title} /></div>
+      )}
     </Card>
   )
+}
+
+/** Checking runs in the worker, which starts at the top of each minute. */
+function CheckingPanel({ imp }: { imp: ImportState }) {
+  const started = !(imp.phase === 'validate' && imp.cursor_row_no === 0)
+  if (!started) {
+    return <WorkingCard icon={Clock} title="Waiting to start checking"
+      note="Checking starts within a minute and runs in the background. You can leave this page and come back." />
+  }
+  return <WorkingCard icon={Loader} spin title={CHECK_PHASE[imp.phase ?? ''] ?? 'Checking the file'}
+    value={imp.phase === 'validate' || imp.phase === 'link' ? imp.cursor_row_no : undefined} max={imp.rows_expected}
+    note="This runs in the background. You can leave this page and come back." />
 }
 
 function UploadingPanel({ imp }: { imp: ImportState }) {
@@ -64,12 +77,12 @@ function UploadingPanel({ imp }: { imp: ImportState }) {
   }
   return (
     <Card>
-      <div className="bold">Upload stopped at {imp.rows_received.toLocaleString()} of {imp.rows_expected.toLocaleString()}</div>
+      <div className="bold num">Upload stopped at {imp.rows_received.toLocaleString()} of {imp.rows_expected.toLocaleString()} rows</div>
       {imp.is_mine ? (
         <>
           <p className="small muted mt-1">Choose the same file to carry on. Only the missing rows are sent.</p>
           <div className="mt-4">
-            <Dropzone label={checking ? 'Checking the file…' : 'Choose the same file'} hint={imp.file_name} accept=".csv,text/csv" onFile={(file) => void resume(file)} />
+            <Dropzone label={checking ? 'Checking the file…' : 'Choose the same file, or drop it here'} hint={imp.file_name} accept=".csv,text/csv" onFile={(file) => void resume(file)} />
           </div>
         </>
       ) : <p className="small muted mt-1">Only the person who started it can carry on.</p>}
@@ -83,27 +96,33 @@ function ReviewPanel({ imp }: { imp: ImportState }) {
   const confirm = useConfirmImport(imp.id)
   const count = importableCount(imp)
   const toFix = imp.n_suggested + imp.n_unmatched
+  const cant = imp.n_invalid + imp.n_duplicate + imp.n_outside_state
   return (
     <Card className="anim-rise">
-      <div className="row">
-        <CircleCheckBig className="i text-[var(--green)]" aria-hidden />
-        <div className="grow">
+      <div className="flex items-start gap-3">
+        <CircleCheckBig className="i mt-0.5 shrink-0 text-[var(--green)]" aria-hidden />
+        <div className="min-w-0 grow">
           <div className="bold">Checked. {plural(count, 'person', 'people')} can be imported.</div>
-          <p className="small muted">
-            {toFix > 0
-              ? `${plural(toFix, 'row')} still need${toFix === 1 ? 's' : ''} a polling unit. You can import now and fix them after; they join without a unit until you do.`
-              : 'Every polling unit was matched.'}
-          </p>
+          <ul className="small muted mt-1 space-y-0.5">
+            <li>
+              {toFix > 0
+                ? `${plural(toFix, 'person', 'people')} still need${toFix === 1 ? 's' : ''} a polling unit. You can import now and fix them after; they join without a unit until you do.`
+                : 'Every polling unit was matched.'}
+            </li>
+            {cant > 0 && <li>{plural(cant, 'row')} can't be imported. See "Can't import" below.</li>}
+          </ul>
         </div>
       </div>
       {imp.mode === 'new_group' && imp.leader_row && (
-        <p className="small mt-3">Leader: <span className="bold">{imp.leader_row.full_name}</span> <span className="mono muted">{imp.leader_row.phone}</span></p>
+        <p className="small mt-3 pl-8">
+          Leader: <span className="bold">{imp.leader_row.full_name}</span> <span className="mono muted">{imp.leader_row.phone}</span>
+        </p>
       )}
-      <div className="row wrap mt-4">
-        <Button variant="primary" size="lg" loading={confirm.isPending} disabled={count === 0} onClick={() => confirm.mutate()}>
+      <div className="flex flex-col-reverse gap-2 mt-4 sm:flex-row sm:items-center sm:pl-8">
+        <CancelButton imp={imp} inline />
+        <Button variant="primary" size="lg" className="w-full sm:w-auto sm:order-first" loading={confirm.isPending} disabled={count === 0} onClick={() => confirm.mutate()}>
           {imp.mode === 'new_group' ? `Create the group and import ${count.toLocaleString()}` : `Import ${plural(count, 'person', 'people')}`}
         </Button>
-        <CancelButton imp={imp} inline />
       </div>
     </Card>
   )
@@ -153,7 +172,7 @@ function CancelButton({ imp, inline }: { imp: ImportState; inline?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="ghost" className={inline ? '' : 'mt-3'} loading={cancel.isPending} onClick={() => setOpen(true)}>
+      <Button variant="ghost" className={inline ? 'w-full sm:w-auto' : 'mt-3'} loading={cancel.isPending} onClick={() => setOpen(true)}>
         Cancel this import
       </Button>
       <ConfirmDialog

@@ -76,6 +76,7 @@ export function useNewImport(presetGroupId: string | undefined) {
   const [scan, setScan] = useState<FileScan | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
+  const [fileMissing, setFileMissing] = useState(false)
 
   const [mapping, setMapping] = useState<ImportMapping | null>(null)
   const [leader, setLeader] = useState<LeaderCandidate | null>(null)
@@ -134,6 +135,7 @@ export function useNewImport(presetGroupId: string | undefined) {
 
   const pickFile = async (picked: File) => {
     setFileError(null)
+    setFileMissing(false)
     const problem = fileProblem(picked)
     if (problem) { setFileError(problem); return }
     setReading(true)
@@ -166,7 +168,7 @@ export function useNewImport(presetGroupId: string | undefined) {
       return
     }
     if (step === 1) {
-      if (!scan) { setFileError('Choose your CSV file'); return }
+      if (!scan) { setFileError('Choose your CSV file first.'); setFileMissing(true); return }
       setStep(2)
       return
     }
@@ -208,7 +210,7 @@ export function useNewImport(presetGroupId: string | undefined) {
     mode, chooseMode, group, chooseGroup, groupQuery, setGroupQuery,
     groupOptions: groupOptions.data ?? [], groupsLoading: groupOptions.isFetching,
     form, updateForm, whereErrors,
-    file, scan, fileError, reading, pickFile,
+    file, scan, fileError, fileMissing, reading, pickFile,
     mapping, mapField, columnsError,
     leader, setLeader, leaderQuery, setLeaderQuery,
     leaderOptions: leaderOptions.data ?? [], leadersLoading: leaderOptions.isFetching,
