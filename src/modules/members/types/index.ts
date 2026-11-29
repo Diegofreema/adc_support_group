@@ -2,6 +2,8 @@ import type { Member, Power } from '@/types/domain'
 
 export interface MemberRecord extends Member {
   groupId: string
+  /** False for someone imported who hasn't signed up yet: listed, but nothing to open. */
+  joined: boolean
   activityCount: number
   /** Everything they may do (title defaults plus the leader's ticks). */
   powers: Power[]
@@ -12,7 +14,7 @@ export interface MemberRecord extends Member {
 }
 
 /** Filter pill value: a fixed filter or "chapter:<id>". */
-export type MemberFilter = 'all' | 'link' | 'excel' | 'executives' | `chapter:${string}`
+export type MemberFilter = 'all' | 'link' | 'excel' | 'executives' | 'not_joined' | `chapter:${string}`
 
 /** What the roster RPC is asked for. */
 export interface RosterQuery {

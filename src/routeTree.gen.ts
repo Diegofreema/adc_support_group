@@ -53,6 +53,9 @@ import { Route as AppPaymentsNewRouteImport } from './routes/_app/payments/new'
 import { Route as AppPaymentsOfflineRouteImport } from './routes/_app/payments/offline'
 import { Route as AdminGroupsIndexRouteImport } from './routes/admin/groups/index'
 import { Route as AdminGroupsGroupIdRouteImport } from './routes/admin/groups/$groupId'
+import { Route as AdminImportsIndexRouteImport } from './routes/admin/imports/index'
+import { Route as AdminImportsImportIdRouteImport } from './routes/admin/imports/$importId'
+import { Route as AdminImportsNewRouteImport } from './routes/admin/imports/new'
 import { Route as AppActivitiesActivityIdEditRouteImport } from './routes/_app/activities/$activityId_.edit'
 import { Route as AppEventsEventIdAttendanceRouteImport } from './routes/_app/events/$eventId_.attendance'
 import { Route as AppEventsEventIdEditRouteImport } from './routes/_app/events/$eventId_.edit'
@@ -281,6 +284,21 @@ const AdminGroupsGroupIdRoute = AdminGroupsGroupIdRouteImport.update({
   path: '/groups/$groupId',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminImportsIndexRoute = AdminImportsIndexRouteImport.update({
+  id: '/imports/',
+  path: '/imports/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportsImportIdRoute = AdminImportsImportIdRouteImport.update({
+  id: '/imports/$importId',
+  path: '/imports/$importId',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportsNewRoute = AdminImportsNewRouteImport.update({
+  id: '/imports/new',
+  path: '/imports/new',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AppActivitiesActivityIdEditRoute =
   AppActivitiesActivityIdEditRouteImport.update({
     id: '/activities/$activityId_/edit',
@@ -361,6 +379,8 @@ export interface FileRoutesByFullPath {
   '/payments/new': typeof AppPaymentsNewRoute
   '/payments/offline': typeof AppPaymentsOfflineRoute
   '/admin/groups/$groupId': typeof AdminGroupsGroupIdRoute
+  '/admin/imports/$importId': typeof AdminImportsImportIdRoute
+  '/admin/imports/new': typeof AdminImportsNewRoute
   '/activities/': typeof AppActivitiesIndexRoute
   '/chapters/': typeof AppChaptersIndexRoute
   '/events/': typeof AppEventsIndexRoute
@@ -368,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/money/': typeof AppMoneyIndexRoute
   '/payments/': typeof AppPaymentsIndexRoute
   '/admin/groups/': typeof AdminGroupsIndexRoute
+  '/admin/imports/': typeof AdminImportsIndexRoute
   '/activities/$activityId/edit': typeof AppActivitiesActivityIdEditRoute
   '/events/$eventId/attendance': typeof AppEventsEventIdAttendanceRoute
   '/events/$eventId/edit': typeof AppEventsEventIdEditRoute
@@ -413,6 +434,8 @@ export interface FileRoutesByTo {
   '/payments/new': typeof AppPaymentsNewRoute
   '/payments/offline': typeof AppPaymentsOfflineRoute
   '/admin/groups/$groupId': typeof AdminGroupsGroupIdRoute
+  '/admin/imports/$importId': typeof AdminImportsImportIdRoute
+  '/admin/imports/new': typeof AdminImportsNewRoute
   '/activities': typeof AppActivitiesIndexRoute
   '/chapters': typeof AppChaptersIndexRoute
   '/events': typeof AppEventsIndexRoute
@@ -420,6 +443,7 @@ export interface FileRoutesByTo {
   '/money': typeof AppMoneyIndexRoute
   '/payments': typeof AppPaymentsIndexRoute
   '/admin/groups': typeof AdminGroupsIndexRoute
+  '/admin/imports': typeof AdminImportsIndexRoute
   '/activities/$activityId/edit': typeof AppActivitiesActivityIdEditRoute
   '/events/$eventId/attendance': typeof AppEventsEventIdAttendanceRoute
   '/events/$eventId/edit': typeof AppEventsEventIdEditRoute
@@ -468,6 +492,8 @@ export interface FileRoutesById {
   '/_app/payments/new': typeof AppPaymentsNewRoute
   '/_app/payments/offline': typeof AppPaymentsOfflineRoute
   '/admin/groups/$groupId': typeof AdminGroupsGroupIdRoute
+  '/admin/imports/$importId': typeof AdminImportsImportIdRoute
+  '/admin/imports/new': typeof AdminImportsNewRoute
   '/_app/activities/': typeof AppActivitiesIndexRoute
   '/_app/chapters/': typeof AppChaptersIndexRoute
   '/_app/events/': typeof AppEventsIndexRoute
@@ -475,6 +501,7 @@ export interface FileRoutesById {
   '/_app/money/': typeof AppMoneyIndexRoute
   '/_app/payments/': typeof AppPaymentsIndexRoute
   '/admin/groups/': typeof AdminGroupsIndexRoute
+  '/admin/imports/': typeof AdminImportsIndexRoute
   '/_app/activities/$activityId_/edit': typeof AppActivitiesActivityIdEditRoute
   '/_app/events/$eventId_/attendance': typeof AppEventsEventIdAttendanceRoute
   '/_app/events/$eventId_/edit': typeof AppEventsEventIdEditRoute
@@ -523,6 +550,8 @@ export interface FileRouteTypes {
     | '/payments/new'
     | '/payments/offline'
     | '/admin/groups/$groupId'
+    | '/admin/imports/$importId'
+    | '/admin/imports/new'
     | '/activities/'
     | '/chapters/'
     | '/events/'
@@ -530,6 +559,7 @@ export interface FileRouteTypes {
     | '/money/'
     | '/payments/'
     | '/admin/groups/'
+    | '/admin/imports/'
     | '/activities/$activityId/edit'
     | '/events/$eventId/attendance'
     | '/events/$eventId/edit'
@@ -575,6 +605,8 @@ export interface FileRouteTypes {
     | '/payments/new'
     | '/payments/offline'
     | '/admin/groups/$groupId'
+    | '/admin/imports/$importId'
+    | '/admin/imports/new'
     | '/activities'
     | '/chapters'
     | '/events'
@@ -582,6 +614,7 @@ export interface FileRouteTypes {
     | '/money'
     | '/payments'
     | '/admin/groups'
+    | '/admin/imports'
     | '/activities/$activityId/edit'
     | '/events/$eventId/attendance'
     | '/events/$eventId/edit'
@@ -629,6 +662,8 @@ export interface FileRouteTypes {
     | '/_app/payments/new'
     | '/_app/payments/offline'
     | '/admin/groups/$groupId'
+    | '/admin/imports/$importId'
+    | '/admin/imports/new'
     | '/_app/activities/'
     | '/_app/chapters/'
     | '/_app/events/'
@@ -636,6 +671,7 @@ export interface FileRouteTypes {
     | '/_app/money/'
     | '/_app/payments/'
     | '/admin/groups/'
+    | '/admin/imports/'
     | '/_app/activities/$activityId_/edit'
     | '/_app/events/$eventId_/attendance'
     | '/_app/events/$eventId_/edit'
@@ -967,6 +1003,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminGroupsGroupIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/imports/': {
+      id: '/admin/imports/'
+      path: '/imports'
+      fullPath: '/admin/imports/'
+      preLoaderRoute: typeof AdminImportsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/imports/$importId': {
+      id: '/admin/imports/$importId'
+      path: '/imports/$importId'
+      fullPath: '/admin/imports/$importId'
+      preLoaderRoute: typeof AdminImportsImportIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/imports/new': {
+      id: '/admin/imports/new'
+      path: '/imports/new'
+      fullPath: '/admin/imports/new'
+      preLoaderRoute: typeof AdminImportsNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_app/activities/$activityId_/edit': {
       id: '/_app/activities/$activityId_/edit'
       path: '/activities/$activityId/edit'
@@ -1111,7 +1168,10 @@ interface AdminRouteChildren {
   AdminStrengthRoute: typeof AdminStrengthRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminGroupsGroupIdRoute: typeof AdminGroupsGroupIdRoute
+  AdminImportsImportIdRoute: typeof AdminImportsImportIdRoute
+  AdminImportsNewRoute: typeof AdminImportsNewRoute
   AdminGroupsIndexRoute: typeof AdminGroupsIndexRoute
+  AdminImportsIndexRoute: typeof AdminImportsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -1125,7 +1185,10 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminStrengthRoute: AdminStrengthRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminGroupsGroupIdRoute: AdminGroupsGroupIdRoute,
+  AdminImportsImportIdRoute: AdminImportsImportIdRoute,
+  AdminImportsNewRoute: AdminImportsNewRoute,
   AdminGroupsIndexRoute: AdminGroupsIndexRoute,
+  AdminImportsIndexRoute: AdminImportsIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

@@ -13,6 +13,7 @@ interface OverviewJson {
     verified_groups: Num
     waiting_groups: Num
     supporters: Num
+    imported_waiting?: Num
     activities: Num
     activities_this_week: Num
     raised: Num
@@ -34,6 +35,7 @@ function toDashboard(json: OverviewJson): Dashboard {
       verifiedGroups: Number(totals.verified_groups),
       waitingGroups: Number(totals.waiting_groups),
       supporters: Number(totals.supporters),
+      importedWaiting: Number(totals.imported_waiting ?? 0),
       activities: Number(totals.activities),
       activitiesThisWeek: Number(totals.activities_this_week),
       raised: Number(totals.raised),

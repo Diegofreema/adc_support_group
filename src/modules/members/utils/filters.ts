@@ -6,6 +6,7 @@ const FIXED_FILTERS: PillOption<MemberFilter>[] = [
   { value: 'link', label: 'Joined by link' },
   { value: 'excel', label: 'From a list' },
   { value: 'executives', label: 'Executives' },
+  { value: 'not_joined', label: 'Not joined yet' },
 ]
 
 /** Fixed pills plus one pill per chapter. */
