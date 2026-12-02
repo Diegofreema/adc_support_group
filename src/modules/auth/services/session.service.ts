@@ -66,6 +66,7 @@ export function toUser(profile: ProfileRow, mine: MySupportGroup | null): User {
     powerChapterId: mine?.power_chapter_id ?? undefined,
     chapterName: mine?.membership?.chapter_name ?? undefined,
     stateAdmin: profile.role === 'state_admin' || undefined,
+    superAdmin: profile.role === 'super_admin' || undefined,
     // Staff have no voting area; everyone else picks their polling unit first.
     needsVotingArea: (!(profile.role in STAFF_TITLES) && !profile.polling_unit_code) || undefined,
   }

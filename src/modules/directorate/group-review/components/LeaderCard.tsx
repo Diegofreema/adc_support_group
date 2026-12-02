@@ -1,7 +1,10 @@
-import { Mail, Phone, type LucideIcon } from 'lucide-react'
+import { Crown, Mail, Phone, type LucideIcon } from 'lucide-react'
 
-import { Avatar, Card, CardHead } from '@/components/shared'
+import { AppointLeaderModal } from './AppointLeaderModal'
+import { useAppointLeader } from '../hooks/use-appoint-leader'
 import type { ReviewGroup } from '../types'
+import { Avatar, Button, Card, CardHead } from '@/components/shared'
+import { useRequiredUser } from '@/stores/session-store'
 
 /** One tap-to-call / tap-to-email row, a full 44px+ target. */
 function ContactLink({ href, icon: Icon, children }: { href: string; icon: LucideIcon; children: string }) {
@@ -24,6 +27,7 @@ function LeaderContact({ group }: { group: ReviewGroup }) {
 }
 
 export function LeaderCard({ group }: { group: ReviewGroup }) {
+  if (!group.leaderProfileId) return <NoLeaderCard group={group} />
   return (
     <Card className="mt-4">
       <CardHead title="Leader" />
@@ -35,6 +39,30 @@ export function LeaderCard({ group }: { group: ReviewGroup }) {
           {group.leaderPhoneChecked && <span className="chip chip-verified mt-1"><Phone className="i" aria-hidden />Phone checked</span>}
         </div>
       </div>
+    </Card>
+  )
+}
+
+/** Imported without a leader: a super admin appoints one from the members. */
+function NoLeaderCard({ group }: { group: ReviewGroup }) {
+  const canAppoint = useRequiredUser().superAdmin === true && group.status === 'verified'
+  const flow = useAppointLeader(group.id)
+  return (
+    <Card className="mt-4">
+      <CardHead title="Leader" />
+      <div className="flex items-start gap-3">
+        <span className="icon-tile amber shrink-0"><Crown className="i" aria-hidden /></span>
+        <div className="min-w-0 grow">
+          <div className="bold">No leader yet</div>
+          <p className="small muted mt-0.5">
+            {canAppoint
+              ? 'This group was imported without a leader. Appoint one of its members who has joined in the app.'
+              : 'This group was imported without a leader. A super admin can appoint one.'}
+          </p>
+          {canAppoint && <Button variant="primary" icon={Crown} className="mt-3" onClick={flow.dialog.open}>Appoint leader</Button>}
+        </div>
+      </div>
+      {canAppoint && <AppointLeaderModal flow={flow} groupName={group.name} />}
     </Card>
   )
 }

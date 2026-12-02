@@ -44,6 +44,8 @@ export interface User {
   chapterName?: string
   /** Directorate: a state admin sees one state and none of the national settings. */
   stateAdmin?: boolean
+  /** Directorate: only a super admin can appoint a leader to a leaderless group. */
+  superAdmin?: boolean
   /** Not staff and no polling unit yet: the voting-area step comes before anything else. */
   needsVotingArea?: boolean
 }
@@ -59,6 +61,8 @@ export interface Group extends Place {
   chapterCount: number
   activityCount: number
   amountGiven: number
+  /** Empty for a group imported without a leader; a super admin appoints one later. */
+  leaderProfileId?: string
   leaderName: string
   leaderPhone: string
   cacNumber?: string

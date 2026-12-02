@@ -113,9 +113,11 @@ function ReviewPanel({ imp }: { imp: ImportState }) {
           </ul>
         </div>
       </div>
-      {imp.mode === 'new_group' && imp.leader_row && (
+      {imp.mode === 'new_group' && (
         <p className="small mt-3 pl-8">
-          Leader: <span className="bold">{imp.leader_row.full_name}</span> <span className="mono muted">{imp.leader_row.phone}</span>
+          {imp.leader_row
+            ? <>Leader: <span className="bold">{imp.leader_row.full_name}</span> <span className="mono muted">{imp.leader_row.phone}</span></>
+            : <span className="muted">No leader picked. A super admin can appoint one from the group's members later.</span>}
         </p>
       )}
       <div className="flex flex-col-reverse gap-2 mt-4 sm:flex-row sm:items-center sm:pl-8">

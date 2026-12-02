@@ -104,7 +104,7 @@ function NewGroupFields({ flow }: { flow: NewImportFlow }) {
           </Field>
         </>
       )}
-      <Field label="Leader's title" htmlFor="new-group-title" optional hint="You pick the leader from the file in step 3.">
+      <Field label="Leader's title" htmlFor="new-group-title" optional hint="You can pick the leader from the file in step 3, or leave it for a super admin to appoint later.">
         <TextInput id="new-group-title" value={form.leaderTitle} maxLength={60} placeholder="For example, Chairman"
           onChange={(event) => updateForm({ leaderTitle: event.target.value })} />
       </Field>

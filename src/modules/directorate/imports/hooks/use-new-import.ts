@@ -179,7 +179,6 @@ export function useNewImport(presetGroupId: string | undefined) {
 
   async function start() {
     if (!mapping || !mappingComplete(mapping)) { setColumnsError('Match the full name and phone number columns first'); return }
-    if (mode === 'new_group' && !leader) { setColumnsError('Pick the group\'s leader from the file'); return }
     if (!file || !scan || !mode) return
     setStarting(true)
     try {
@@ -191,7 +190,7 @@ export function useNewImport(presetGroupId: string | undefined) {
         fingerprint: scan.fingerprint,
         mapping,
         expectedRows: scan.rowCount,
-        leaderRowNo: mode === 'new_group' ? leader!.rowNo : null,
+        leaderRowNo: mode === 'new_group' && leader ? leader.rowNo : null,
         createChapters,
       })
       setImportId(id)

@@ -20,7 +20,7 @@ export interface GroupJson {
   photo_url?: string | null
   pending_name?: string | null
   about?: string | null
-  leader_profile_id: string
+  leader_profile_id: string | null
   leader_name: string | null
   leader_phone?: string | null
   member_count: number

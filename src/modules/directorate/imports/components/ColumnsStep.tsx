@@ -150,8 +150,8 @@ function LeaderPicker({ flow }: { flow: NewImportFlow }) {
       <div className="flex items-start gap-3">
         <span className="icon-tile amber shrink-0"><Crown className="i" aria-hidden /></span>
         <div className="min-w-0 grow">
-          <h2 className="bold">Who leads this group?</h2>
-          <p className="small muted mt-0.5">Search the file by name or phone. If they have no account yet, we make one; they get in with "Forgot password" on their phone.</p>
+          <h2 className="bold">Who leads this group? <span className="small muted font-normal">Optional</span></h2>
+          <p className="small muted mt-0.5">Search the file by name or phone. If they have no account yet, we make one; they get in with "Forgot password" on their phone. Or skip this, and a super admin can appoint a leader from the group's members later.</p>
         </div>
       </div>
       {leader ? (

@@ -19,7 +19,7 @@ export interface GroupJson {
   photo_url?: string | null
   pending_name?: string | null
   about?: string | null
-  leader_profile_id: string
+  leader_profile_id: string | null
   leader_name: string | null
   leader_phone?: string | null
   /** Only from get_admin_sg_group. */
@@ -55,6 +55,7 @@ export function toGroup(json: GroupJson): Group {
     chapterCount: Number(json.chapter_count),
     activityCount: Number(json.activity_count),
     amountGiven: Number(json.amount_given),
+    leaderProfileId: json.leader_profile_id ?? undefined,
     leaderName: json.leader_name ?? '',
     leaderPhone: json.leader_phone ?? '',
     cacNumber: json.cac_number ?? undefined,
